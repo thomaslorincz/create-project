@@ -1,33 +1,49 @@
-export interface RootTemplateOptions {
-  packageName: string;
+import { json, type TemplateFiles, type TemplateOptions } from './types.ts';
+
+export function rootFiles(options: TemplateOptions): TemplateFiles {
+  return {
+    'package.json': rootPackageJson(options),
+    'bunfig.toml': bunfigToml,
+    '.npmrc': npmrc,
+    '.gitignore': gitignore,
+    '.oxlintrc.json': oxlintConfig,
+    '.oxfmtrc.json': oxfmtConfig,
+    '.vscode/settings.json': vscodeSettings,
+    '.vscode/extensions.json': vscodeExtensions,
+    '.github/workflows/checks.yml': checksWorkflow,
+    'README.md': readme(options),
+  };
 }
 
-export function rootPackageJson({ packageName }: RootTemplateOptions) {
-  return `${JSON.stringify(
-    {
-      name: packageName,
-      private: true,
-      workspaces: ['backend', 'frontend'],
-      scripts: {
-        build: 'bun run --cwd frontend build',
-        deploy: 'bun run build && bun run --cwd backend deploy',
-        dev: 'bun run --cwd backend dev',
-        lint: 'oxlint',
-        'lint:fix': 'oxlint --fix',
-        fmt: 'oxfmt',
-        'fmt:check': 'oxfmt --check',
-      },
-      devDependencies: {
-        oxfmt: '^0.49.0',
-        oxlint: '^1.64.0',
-      },
+function rootPackageJson({ bunVersion, packageName }: TemplateOptions) {
+  return json({
+    name: packageName,
+    private: true,
+    workspaces: ['backend', 'frontend'],
+    scripts: {
+      dev: "bun run --filter '*' dev",
+      build: 'bun run --cwd frontend build',
+      deploy: 'bun run build && bun run --cwd backend deploy',
+      typecheck: "bun run --filter '*' typecheck",
+      test: "bun run --filter '*' test",
+      lint: 'oxlint --type-aware .',
+      'lint:fix': 'oxlint --type-aware --fix .',
+      fmt: 'oxfmt .',
+      'fmt:check': 'oxfmt --check .',
     },
-    null,
-    2,
-  )}\n`;
+    devDependencies: {
+      oxfmt: '0.78.0',
+      oxlint: '1.93.0',
+      'oxlint-tsgolint': '7.0.2007',
+    },
+    engines: {
+      bun: `>=${bunVersion}`,
+    },
+    packageManager: `bun@${bunVersion}`,
+  });
 }
 
-export const bunfigToml = `# bunfig.toml
+const bunfigToml = `# bunfig.toml
 
 [install]
 # Skip versions published in the last 7 days. Bun reads this value in seconds
@@ -40,122 +56,235 @@ ignoreScripts = true
 exact = true
 `;
 
-export const gitignore = `# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*
-
-node_modules
-.DS_Store
-dist
-dist-ssr
-coverage
-*.local
-*.tsbuildinfo
-
-# Editor directories and files
-.idea
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-.env.*
-
-# wrangler files
-.wrangler
-.dev.vars*
-!.env.example
+const npmrc = `# This project installs with Bun (see bunfig.toml). These mirror its settings so
+# running npm by accident is just as safe
+ignore-scripts=true
+save-exact=true
+engine-strict=true
+# Skip versions published in the last 7 days (npm 11.10+)
+min-release-age=7
 `;
 
-export const oxlintConfig = `${JSON.stringify(
-  {
-    $schema: './node_modules/oxlint/configuration_schema.json',
-  },
-  null,
-  2,
-)}\n`;
+const gitignore = `node_modules
+dist
+coverage
+*.log
+*.local
+*.tsbuildinfo
+.DS_Store
+.idea
 
-export const oxfmtConfig = `${JSON.stringify(
-  {
-    $schema: './node_modules/oxfmt/configuration_schema.json',
-    singleQuote: true,
-    ignorePatterns: ['**/*.d.ts'],
-  },
-  null,
-  2,
-)}\n`;
+# Secrets
+.env
+.env.*
+!.env.example
+.dev.vars*
+!.dev.vars.example
 
-export const vscodeSettings = `${JSON.stringify(
-  {
-    'biome.enabled': false,
-    'oxc.fmt.configPath': '.oxfmtrc.json',
+# Wrangler
+.wrangler
+`;
+
+const oxlintConfig = json({
+  $schema: './node_modules/oxlint/configuration_schema.json',
+  plugins: ['oxc', 'typescript', 'unicorn', 'react', 'jsx-a11y'],
+  categories: {
+    correctness: 'error',
+  },
+  rules: {
+    'react/react-in-jsx-scope': 'off',
+    'react/jsx-key': 'error',
+    'react-hooks/exhaustive-deps': 'warn',
+    'eslint/no-unused-expressions': 'error',
+    'unicorn/no-useless-fallback-in-spread': 'warn',
+    'unicorn/no-useless-spread': 'warn',
+    'unicorn/no-new-array': 'warn',
+    'unicorn/prefer-set-size': 'warn',
+    'oxc/const-comparisons': 'error',
+    'typescript/return-await': ['error', 'error-handling-correctness-only'],
+    'typescript/await-thenable': 'error',
+    'typescript/no-array-delete': 'error',
+    'typescript/no-base-to-string': 'error',
+    'typescript/no-duplicate-type-constituents': 'error',
+    'typescript/no-floating-promises': 'error',
+    'typescript/no-for-in-array': 'error',
+    'typescript/no-implied-eval': 'error',
+    'typescript/no-meaningless-void-operator': 'error',
+    'typescript/no-misused-spread': 'error',
+    'typescript/no-redundant-type-constituents': 'error',
+    'typescript/no-unsafe-unary-minus': 'error',
+    'typescript/no-useless-default-assignment': 'error',
+    'typescript/require-array-sort-compare': 'error',
+    'typescript/restrict-template-expressions': 'error',
+    'typescript/unbound-method': 'error',
+  },
+  ignorePatterns: [
+    '**/*.d.ts',
+    '**/node_modules',
+    '**/dist',
+    '**/.wrangler',
+    'backend/db/migrations',
+    // Generated by the shadcn CLI
+    'frontend/src/components/ui',
+  ],
+});
+
+const oxfmtConfig = json({
+  $schema: './node_modules/oxfmt/configuration_schema.json',
+  printWidth: 100,
+  singleQuote: true,
+  sortImports: {
+    newlinesBetween: false,
+  },
+  ignorePatterns: [
+    '**/*.d.ts',
+    '**/node_modules',
+    '**/dist',
+    '**/.wrangler',
+    'backend/db/migrations',
+  ],
+});
+
+const vscodeSettings = json({
+  'oxc.fmt.configPath': '.oxfmtrc.json',
+  'editor.defaultFormatter': 'oxc.oxc-vscode',
+  'editor.formatOnSave': false,
+  'editor.formatOnSaveMode': 'file',
+  'editor.codeActionsOnSave': {
+    'source.format.oxc': 'always',
+    'source.fixAll.oxc': 'always',
+  },
+  '[javascript]': {
     'editor.defaultFormatter': 'oxc.oxc-vscode',
-    'editor.formatOnSave': true,
-    '[json]': {
-      'editor.defaultFormatter': 'oxc.oxc-vscode',
-    },
-    '[javascript]': {
-      'editor.defaultFormatter': 'oxc.oxc-vscode',
-    },
-    '[typescript]': {
-      'editor.defaultFormatter': 'oxc.oxc-vscode',
-    },
-    '[javascriptreact]': {
-      'editor.defaultFormatter': 'oxc.oxc-vscode',
-    },
-    '[typescriptreact]': {
-      'editor.defaultFormatter': 'oxc.oxc-vscode',
-    },
-    '[jsonc]': {
-      'editor.defaultFormatter': 'oxc.oxc-vscode',
-    },
   },
-  null,
-  2,
-)}\n`;
-
-export const vscodeExtensions = `${JSON.stringify(
-  {
-    recommendations: ['oxc.oxc-vscode'],
+  '[typescript]': {
+    'editor.defaultFormatter': 'oxc.oxc-vscode',
   },
-  null,
-  2,
-)}\n`;
+  '[typescriptreact]': {
+    'editor.defaultFormatter': 'oxc.oxc-vscode',
+  },
+  '[json]': {
+    'editor.defaultFormatter': 'oxc.oxc-vscode',
+  },
+  '[jsonc]': {
+    'editor.defaultFormatter': 'oxc.oxc-vscode',
+  },
+});
 
-export function readme({ packageName }: RootTemplateOptions) {
+const vscodeExtensions = json({
+  recommendations: ['anthropic.claude-code', 'oxc.oxc-vscode'],
+});
+
+const checksWorkflow = `name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Format, lint, typecheck and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      # Reads the Bun version from packageManager in package.json
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run fmt:check
+
+      - run: bun run lint
+
+      - run: bun run typecheck
+
+      - run: bun run test
+`;
+
+function readme({ packageName, ui }: TemplateOptions) {
+  const shadcn =
+    ui === 'shadcn'
+      ? `
+## UI components
+
+The frontend uses [shadcn/ui](https://ui.shadcn.com). Add components with:
+
+\`\`\`sh
+cd frontend
+bunx shadcn add dialog
+\`\`\`
+`
+      : '';
+
   return `# ${packageName}
 
-Bun workspace with a Vite React frontend and a Cloudflare Worker backend.
+Bun workspace with a Vite React frontend and a Hono backend on Cloudflare Workers, backed by
+Supabase Postgres through Hyperdrive.
 
 ## Prerequisites
 
-- Bun
-- Wrangler
+- [Bun](https://bun.sh)
+- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and
+  Docker, for the local database
 - A Cloudflare account for deployment
 
 ## Development
 
 \`\`\`sh
 bun install
-bun run --cwd frontend dev
+supabase init   # once
+supabase start  # local Postgres on 127.0.0.1:54322
 bun run dev
 \`\`\`
 
-The frontend dev server proxies \`/api\` to the Worker on \`http://localhost:8787\`.
+\`bun run dev\` starts the Vite dev server on http://localhost:5173 and the Worker on
+http://localhost:8787. Vite proxies \`/api\` to the Worker.
 
+Locally, the Worker's \`HYPERDRIVE\` binding connects to the \`localConnectionString\` in
+\`backend/wrangler.jsonc\`, which points at the local Supabase database.
+
+## Database
+
+The schema lives in \`backend/src/schema.ts\`. Drizzle Kit reads \`DATABASE_URL\` from
+\`backend/.env\`.
+
+\`\`\`sh
+bun run --cwd backend db:generate  # write a migration from schema.ts
+bun run --cwd backend db:migrate   # apply migrations to DATABASE_URL
+\`\`\`
+${shadcn}
 ## Scripts
 
+- \`bun run dev\`: run the frontend and the Worker.
 - \`bun run build\`: build the frontend assets.
 - \`bun run deploy\`: build the frontend and deploy the Worker with Wrangler.
-- \`bun run lint\`: run oxlint.
+- \`bun run typecheck\`: typecheck every workspace.
+- \`bun run test\`: run every workspace's tests.
+- \`bun run lint\`: run oxlint with type-aware rules.
 - \`bun run fmt\`: run oxfmt.
 
-## Environment
+## Deploying
 
-Fill in \`DATABASE_URL\` in \`backend/.dev.vars\` for local Worker secrets.
+1. Create a Hyperdrive config for the Supabase database, using its direct connection string
+   (Project Settings → Database):
+
+   \`\`\`sh
+   bunx wrangler hyperdrive create ${packageName.split('/').at(-1)}-db --connection-string="postgres://..."
+   \`\`\`
+
+2. Put the returned id in the \`hyperdrive\` entry in \`backend/wrangler.jsonc\`.
+3. Run \`bun run deploy\`.
 `;
 }

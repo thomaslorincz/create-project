@@ -4,40 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { stdin as input, stdout as output } from 'node:process';
 import readline from 'node:readline/promises';
-import {
-  backendPackageJson,
-  tsconfig as backendTsconfig,
-  devVars,
-  drizzleConfig,
-  healthRouterTs,
-  indexTs,
-  middlewareTs,
-  schemaTs,
-  typesTs,
-  wranglerJsonc,
-} from './templates/backend.ts';
-import {
-  appTsx,
-  oxlintConfig as frontendOxlintConfig,
-  frontendPackageJson,
-  indexCss,
-  indexHtml,
-  mainTsx,
-  tsconfig,
-  tsconfigApp,
-  tsconfigNode,
-  viteConfig,
-} from './templates/frontend.ts';
-import {
-  bunfigToml,
-  gitignore,
-  oxfmtConfig,
-  oxlintConfig,
-  readme,
-  rootPackageJson,
-  vscodeExtensions,
-  vscodeSettings,
-} from './templates/root.ts';
+import { backendFiles } from './templates/backend.ts';
+import { claudeFiles } from './templates/claude.ts';
+import { frontendFiles } from './templates/frontend.ts';
+import { rootFiles } from './templates/root.ts';
+import { type TemplateOptions, UI_CHOICES, type UiChoice } from './templates/types.ts';
+
+/** Pinned so scaffolds are reproducible. Bump it with the template dependencies */
+const SHADCN_VERSION = '4.23.0';
 
 interface CliOptions {
   force: boolean;
@@ -45,15 +19,13 @@ interface CliOptions {
   install: boolean;
   packageName?: string;
   projectName?: string;
+  ui?: UiChoice;
 }
 
-interface ScaffoldOptions {
+interface ScaffoldOptions extends TemplateOptions {
   force: boolean;
   install: boolean;
-  packageName: string;
-  projectName: string;
   targetDir: string;
-  workerName: string;
 }
 
 export async function run(argv: string[]) {
@@ -70,12 +42,15 @@ export async function run(argv: string[]) {
 
   validatePackageName(packageName);
 
+  const ui = options.ui ?? (await promptUi());
+
   const scaffoldOptions: ScaffoldOptions = {
+    bunVersion: Bun.version,
     force: options.force,
     install: options.install,
     packageName,
-    projectName,
     targetDir,
+    ui,
     workerName: toWorkerName(packageName),
   };
 
@@ -108,20 +83,23 @@ async function getOptions(argv: string[]): Promise<CliOptions> {
       continue;
     }
 
-    if (arg === '--name') {
-      const value = argv[index + 1];
+    const [flag, inlineValue] = arg.split(/=(.*)/s, 2);
+
+    if (flag === '--name' || flag === '--ui') {
+      const value = inlineValue ?? argv[index + 1];
 
       if (!value) {
-        throw new Error('Expected a value after --name.');
+        throw new Error(`Expected a value after ${flag}.`);
+      }
+      if (inlineValue === undefined) {
+        index += 1;
       }
 
-      options.packageName = value;
-      index += 1;
-      continue;
-    }
-
-    if (arg.startsWith('--name=')) {
-      options.packageName = arg.slice('--name='.length);
+      if (flag === '--name') {
+        options.packageName = value;
+      } else {
+        options.ui = parseUi(value);
+      }
       continue;
     }
 
@@ -156,11 +134,43 @@ async function promptProjectName() {
   }
 }
 
+async function promptUi(): Promise<UiChoice> {
+  if (!input.isTTY) {
+    return 'tailwind';
+  }
+
+  const rl = readline.createInterface({ input, output });
+
+  try {
+    console.log('\nUI:');
+    console.log('  tailwind - Plain Tailwind CSS');
+    console.log('  shadcn   - Tailwind CSS with shadcn/ui, for apps that need design work');
+
+    const answer = await rl.question('\nSelect UI (Enter for tailwind): ');
+    return answer.trim() ? parseUi(answer.trim()) : 'tailwind';
+  } finally {
+    rl.close();
+  }
+}
+
+function parseUi(value: string): UiChoice {
+  const ui = value.toLowerCase();
+
+  if (UI_CHOICES.some((choice) => choice === ui)) {
+    return ui as UiChoice;
+  }
+
+  throw new Error(`Unknown UI "${value}". Use: ${UI_CHOICES.join(', ')}.`);
+}
+
 async function scaffold(options: ScaffoldOptions) {
   await prepareTargetDirectory(options);
-  await writeRootFiles(options);
-  await scaffoldFrontend(options);
-  await writeBackendFiles(options);
+  await writeFiles(options.targetDir, {
+    ...rootFiles(options),
+    ...claudeFiles(options),
+    ...backendFiles(options),
+    ...frontendFiles(options),
+  });
 
   if (options.install) {
     await runCommand('bun', ['install'], options.targetDir);
@@ -201,56 +211,35 @@ async function prepareTargetDirectory({ force, targetDir }: ScaffoldOptions) {
   );
 }
 
-async function writeRootFiles(options: ScaffoldOptions) {
-  await writeFile(path.join(options.targetDir, 'package.json'), rootPackageJson(options));
-  await writeFile(path.join(options.targetDir, 'bunfig.toml'), bunfigToml);
-  await writeFile(path.join(options.targetDir, '.gitignore'), gitignore);
-  await writeFile(path.join(options.targetDir, '.oxlintrc.json'), oxlintConfig);
-  await writeFile(path.join(options.targetDir, '.oxfmtrc.json'), oxfmtConfig);
-  await writeFile(path.join(options.targetDir, 'README.md'), readme(options));
+async function writeFiles(targetDir: string, files: Record<string, string>) {
+  for (const [relativePath, contents] of Object.entries(files)) {
+    const filePath = path.join(targetDir, relativePath);
 
-  await mkdir(path.join(options.targetDir, '.vscode'), { recursive: true });
-  await writeFile(path.join(options.targetDir, '.vscode', 'settings.json'), vscodeSettings);
-  await writeFile(path.join(options.targetDir, '.vscode', 'extensions.json'), vscodeExtensions);
-}
-
-async function scaffoldFrontend(options: ScaffoldOptions) {
-  const frontendDir = path.join(options.targetDir, 'frontend');
-
-  await mkdir(path.join(frontendDir, 'src'), { recursive: true });
-  await writeFile(path.join(frontendDir, 'package.json'), frontendPackageJson(options));
-  await writeFile(path.join(frontendDir, 'vite.config.ts'), viteConfig);
-  await writeFile(path.join(frontendDir, 'tsconfig.json'), tsconfig);
-  await writeFile(path.join(frontendDir, 'tsconfig.app.json'), tsconfigApp);
-  await writeFile(path.join(frontendDir, 'tsconfig.node.json'), tsconfigNode);
-  await writeFile(path.join(frontendDir, 'index.html'), indexHtml);
-  await writeFile(path.join(frontendDir, '.oxlintrc.json'), frontendOxlintConfig);
-  await writeFile(path.join(frontendDir, 'src', 'main.tsx'), mainTsx);
-  await writeFile(path.join(frontendDir, 'src', 'App.tsx'), appTsx);
-  await writeFile(path.join(frontendDir, 'src', 'index.css'), indexCss);
-}
-
-async function writeBackendFiles(options: ScaffoldOptions) {
-  const backendDir = path.join(options.targetDir, 'backend');
-
-  await mkdir(path.join(backendDir, 'src', 'routers'), { recursive: true });
-  await mkdir(path.join(backendDir, 'db', 'migrations'), { recursive: true });
-
-  await writeFile(path.join(backendDir, 'package.json'), backendPackageJson(options));
-  await writeFile(path.join(backendDir, 'wrangler.jsonc'), wranglerJsonc(options));
-  await writeFile(path.join(backendDir, 'tsconfig.json'), backendTsconfig);
-  await writeFile(path.join(backendDir, 'drizzle.config.ts'), drizzleConfig);
-  await writeFile(path.join(backendDir, '.dev.vars'), devVars);
-  await writeFile(path.join(backendDir, 'src', 'index.ts'), indexTs);
-  await writeFile(path.join(backendDir, 'src', 'schema.ts'), schemaTs);
-  await writeFile(path.join(backendDir, 'src', 'types.ts'), typesTs);
-  await writeFile(path.join(backendDir, 'src', 'middleware.ts'), middlewareTs);
-  await writeFile(path.join(backendDir, 'src', 'routers', 'health.ts'), healthRouterTs);
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, contents);
+  }
 }
 
 async function runPostInstallCommands(options: ScaffoldOptions) {
+  if (options.ui === 'shadcn') {
+    await runCommand('bunx', shadcnInitArgs(), path.join(options.targetDir, 'frontend'));
+  }
+
+  await runCommand('bun', ['run', 'cf-typegen'], path.join(options.targetDir, 'backend'));
   await runCommand('bun', ['run', 'fmt'], options.targetDir);
-  await runCommand('bun', ['wrangler', 'types'], path.join(options.targetDir, 'backend'));
+}
+
+function shadcnInitArgs() {
+  return [
+    `shadcn@${SHADCN_VERSION}`,
+    'init',
+    '--template=vite',
+    '--base=radix',
+    '--preset=nova',
+    '--no-monorepo',
+    '--no-rtl',
+    '--yes',
+  ];
 }
 
 async function runCommand(command: string, args: string[], cwd: string) {
@@ -325,6 +314,7 @@ Usage:
 
 Options:
   --name <package-name>       Override the generated package name
+  --ui <ui>                   tailwind (default) | shadcn
   --force, -f                 Overwrite a non-empty target directory
   --no-install                Skip bun install after scaffolding
   --help, -h                  Show this help message
@@ -333,25 +323,22 @@ Options:
 
 function printNextSteps(options: ScaffoldOptions) {
   const relativeTarget = path.relative(process.cwd(), options.targetDir) || '.';
+  const shadcnStep =
+    options.ui === 'shadcn' ? `  (cd frontend && bunx ${shadcnInitArgs().join(' ')})\n` : '';
   const installSteps = options.install
     ? ''
-    : `
-  bun install
+    : `  bun install
+${shadcnStep}  bun run --cwd backend cf-typegen
   bun run fmt
-  (cd backend && bun wrangler types)
 `;
 
   console.log(`
 Done. Next steps:
 
   cd ${relativeTarget}
-${installSteps}
-  bun run --cwd frontend dev
+${installSteps}  supabase init && supabase start
   bun run dev
 
-Before deploying:
-
-  Fill in DATABASE_URL in backend/.dev.vars
-  bun run deploy
+See README.md for migrations and deploying.
 `);
 }
