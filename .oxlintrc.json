@@ -1,3 +1,13 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json"
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["oxc", "typescript", "unicorn"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "eslint/no-unused-expressions": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/return-await": ["error", "error-handling-correctness-only"]
+  },
+  "ignorePatterns": ["**/*.d.ts", "**/node_modules", "**/dist"]
 }

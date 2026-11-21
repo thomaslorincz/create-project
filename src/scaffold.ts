@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { stdin as input, stdout as output } from 'node:process';
 import readline from 'node:readline/promises';
@@ -185,8 +186,19 @@ async function prepareTargetDirectory({ force, targetDir }: ScaffoldOptions) {
     throw new Error(`${targetDir} is not empty. Re-run with --force to overwrite it.`);
   }
 
-  await rm(targetDir, { force: true, recursive: true });
-  await mkdir(targetDir, { recursive: true });
+  const cwd = process.cwd();
+  const relativeCwd = path.relative(targetDir, cwd);
+  const containsCwd =
+    relativeCwd !== '' && !relativeCwd.startsWith('..') && !path.isAbsolute(relativeCwd);
+
+  if (containsCwd || targetDir === path.parse(targetDir).root || targetDir === os.homedir()) {
+    throw new Error(`Refusing to overwrite ${targetDir}. Choose a project directory instead.`);
+  }
+
+  // Clear the contents rather than the directory itself, so a target of "." keeps the shell's cwd valid
+  await Promise.all(
+    entries.map((entry) => rm(path.join(targetDir, entry), { force: true, recursive: true })),
+  );
 }
 
 async function writeRootFiles(options: ScaffoldOptions) {

@@ -1,5 +1,9 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
   "singleQuote": true,
-  "ignorePatterns": ["**/*.d.ts"]
+  "sortImports": {
+    "newlinesBetween": false
+  },
+  "ignorePatterns": ["**/*.d.ts", "**/node_modules", "**/dist"]
 }
