@@ -1,9 +1,12 @@
 # bunfig.toml
 
 [install]
-# Require packages to be at least 10080 minutes old (7 days)
-minimumReleaseAge = 10080
+# Skip versions published in the last 7 days. Bun reads this value in seconds
+minimumReleaseAge = 604800
 
 # Prevent lifecycle scripts like postinstall/preinstall/install
 # from running automatically
 ignoreScripts = true
+
+# Save exact versions (no ^ ranges) when adding packages
+exact = true
