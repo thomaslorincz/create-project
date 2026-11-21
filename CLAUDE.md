@@ -4,7 +4,8 @@
 
 - A Bun CLI that scaffolds a full stack project. The CLI is in `src/scaffold.ts`; everything it generates is in `src/templates/*.ts`, as functions returning a map of relative path → file contents
 - Template files are TypeScript template strings. Escape `` ` `` and `${` inside them, and keep the generated code formatted the way the generated project's oxfmt config formats it (the smoke test checks this)
-- The generated project has its own conventions in the `CLAUDE.md` that `src/templates/claude.ts` writes. Generated code should follow them
+- `src/templates/claude/` holds the master Claude Code rules and settings that every new project gets, as plain files. `CLAUDE.template.md` is the generated project's `CLAUDE.md`, with `{{placeholders}}` that `src/templates/claude.ts` fills in (`styling-<ui>.md` becomes the Styling section). It isn't named `CLAUDE.md` so Claude Code doesn't load it as rules for this repo
+- Generated code should follow the conventions in `CLAUDE.template.md`
 - Use Bun for everything: `bun install`, `bun add`, `bun run`, `bunx`. Not npm, npx, yarn or pnpm
 
 ## Checks

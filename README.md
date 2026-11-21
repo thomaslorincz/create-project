@@ -18,7 +18,7 @@ and deployed to Cloudflare Workers.
 - A [Cloudflare Workers](https://workers.cloudflare.com) backend using [Hono](https://hono.dev), with the Worker serving the built frontend as static assets.
 - [Drizzle ORM](https://orm.drizzle.team) on [Supabase](https://supabase.com) Postgres through [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), pointed at a local `supabase start` database for development.
 - [oxlint](https://oxc.rs/docs/guide/usage/linter) (type-aware) and [oxfmt](https://oxc.rs/docs/guide/usage/formatter), [Vitest](https://vitest.dev), and a GitHub Actions workflow that runs them.
-- [Claude Code](https://claude.com/claude-code) setup: a `CLAUDE.md` with my conventions and a `.claude/settings.json`.
+- [Claude Code](https://claude.com/claude-code) setup: a `CLAUDE.md` with my conventions and a `.claude/settings.json`. The master copies live in [`src/templates/claude/`](src/templates/claude/).
 - Bun install hardening: exact versions, no lifecycle scripts, and a 7-day minimum release age.
 
 ## Usage
