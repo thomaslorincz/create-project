@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { TemplateFiles, TemplateOptions } from './types.ts';
 
@@ -20,6 +20,24 @@ function fill(template: string, values: Record<string, string>) {
 
     return value;
   });
+}
+
+/** Every file under ./claude/skills, copied to .claude/skills */
+function skillFiles(): TemplateFiles {
+  const entries = readdirSync(path.join(claudeDir, 'skills'), {
+    recursive: true,
+    withFileTypes: true,
+  });
+
+  return Object.fromEntries(
+    entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const filePath = path.join(entry.parentPath, entry.name);
+        const relativePath = path.relative(claudeDir, filePath).split(path.sep).join('/');
+        return [`.claude/${relativePath}`, readFileSync(filePath, 'utf8')];
+      }),
+  );
 }
 
 /** The kind-specific parts of the CLAUDE.md template */
@@ -48,5 +66,6 @@ export function claudeFiles(options: TemplateOptions): TemplateFiles {
     // An empty section leaves extra blank lines behind
     'CLAUDE.md': `${claudeMd.replace(/\n{3,}/g, '\n\n').trimEnd()}\n`,
     '.claude/settings.json': readTemplate('settings.json'),
+    ...skillFiles(),
   };
 }

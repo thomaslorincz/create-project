@@ -6,6 +6,7 @@
 - Template files are TypeScript template strings. Escape `` ` `` and `${` inside them, and keep the generated code formatted the way the generated project's oxfmt config formats it (the smoke test checks this)
 - There are two kinds of project: `web` (the full stack workspace, with a `--ui` choice) and `minimal` (Bun + TypeScript, for anything that isn't a web app; `src/templates/minimal.ts`). `src/templates/root.ts` and the Claude setup are shared by both, so keep shared files free of web-only content
 - `src/templates/claude/` holds the master Claude Code rules and settings that every new project gets, as plain files. `CLAUDE.template.md` is the generated project's `CLAUDE.md`, with `{{placeholders}}` that `src/templates/claude.ts` fills in: `project-<kind>.md` becomes the Project section's description, `stack-web.md` adds the React, Backend and Database sections to web projects, and `styling-<ui>.md` becomes its Styling section. Rules that apply to every project go in `CLAUDE.template.md` itself. It isn't named `CLAUDE.md` so Claude Code doesn't load it as rules for this repo
+- Everything in `src/templates/claude/skills/` is copied to the generated project's `.claude/skills/`. That includes `/upstream`, which generated projects use to propose a learning back to this repo as a PR, so expect PRs that edit the master rules from it
 - Generated code should follow the conventions in `CLAUDE.template.md`
 - Use Bun for everything: `bun install`, `bun add`, `bun run`, `bunx`. Not npm, npx, yarn or pnpm
 

@@ -8,6 +8,7 @@
 ## General
 
 - Do not build solutions when you are finished. Do not run build, deploy or publish commands (e.g. `bun run build`, `bun run deploy`). The check scripts below are not builds and are allowed
+- When something you learn here would help every new project, not just this one (a rule that had to be repeated, a settings change, a fix to a generated config file), suggest that the user run `/upstream` to propose it to the template this project came from
 
 ## Checks
 
