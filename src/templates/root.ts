@@ -1,4 +1,5 @@
 import { json, type TemplateFiles, type TemplateOptions } from './types.ts';
+import { action, pin } from './versions.ts';
 
 export function rootFiles(options: TemplateOptions): TemplateFiles {
   return {
@@ -31,11 +32,7 @@ function rootPackageJson({ bunVersion, packageName }: TemplateOptions) {
       fmt: 'oxfmt .',
       'fmt:check': 'oxfmt --check .',
     },
-    devDependencies: {
-      oxfmt: '0.78.0',
-      oxlint: '1.93.0',
-      'oxlint-tsgolint': '7.0.2007',
-    },
+    devDependencies: pin('oxfmt', 'oxlint', 'oxlint-tsgolint'),
     engines: {
       bun: `>=${bunVersion}`,
     },
@@ -195,10 +192,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: ${action('actions/checkout')}
 
       # Reads the Bun version from packageManager in package.json
-      - uses: oven-sh/setup-bun@v2
+      - uses: ${action('oven-sh/setup-bun')}
         with:
           bun-version-file: package.json
 

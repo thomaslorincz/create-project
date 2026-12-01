@@ -1,4 +1,5 @@
 import { json, type TemplateFiles, type TemplateOptions } from './types.ts';
+import { pin } from './versions.ts';
 
 export function frontendFiles(options: TemplateOptions): TemplateFiles {
   return {
@@ -30,27 +31,22 @@ function frontendPackageJson({ packageName }: TemplateOptions) {
       typecheck: 'tsc -b',
       test: 'vitest run --passWithNoTests',
     },
-    dependencies: {
-      '@tanstack/react-query': '5.107.1',
-      react: '19.3.1',
-      'react-dom': '19.3.1',
-      'react-router': '8.5.1',
-    },
-    devDependencies: {
-      '@babel/core': '7.29.13',
-      '@rolldown/plugin-babel': '0.3.1',
-      '@tailwindcss/vite': '4.3.5',
-      '@types/babel__core': '7.20.5',
-      '@types/node': '26.6.6',
-      '@types/react': '19.3.0',
-      '@types/react-dom': '19.3.0',
-      '@vitejs/plugin-react': '6.3.0',
-      'babel-plugin-react-compiler': '1.0.0',
-      tailwindcss: '4.3.5',
-      typescript: '7.0.2',
-      vite: '8.3.8',
-      vitest: '5.1.0',
-    },
+    dependencies: pin('@tanstack/react-query', 'react', 'react-dom', 'react-router'),
+    devDependencies: pin(
+      '@babel/core',
+      '@rolldown/plugin-babel',
+      '@tailwindcss/vite',
+      '@types/babel__core',
+      '@types/node',
+      '@types/react',
+      '@types/react-dom',
+      '@vitejs/plugin-react',
+      'babel-plugin-react-compiler',
+      'tailwindcss',
+      'typescript',
+      'vite',
+      'vitest',
+    ),
   });
 }
 

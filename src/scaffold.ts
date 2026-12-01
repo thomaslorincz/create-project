@@ -9,9 +9,7 @@ import { claudeFiles } from './templates/claude.ts';
 import { frontendFiles } from './templates/frontend.ts';
 import { rootFiles } from './templates/root.ts';
 import { type TemplateOptions, UI_CHOICES, type UiChoice } from './templates/types.ts';
-
-/** Pinned so scaffolds are reproducible. Bump it with the template dependencies */
-const SHADCN_VERSION = '4.23.0';
+import { npmVersion } from './templates/versions.ts';
 
 interface CliOptions {
   force: boolean;
@@ -231,7 +229,7 @@ async function runPostInstallCommands(options: ScaffoldOptions) {
 
 function shadcnInitArgs() {
   return [
-    `shadcn@${SHADCN_VERSION}`,
+    `shadcn@${npmVersion('shadcn')}`,
     'init',
     '--template=vite',
     '--base=radix',
