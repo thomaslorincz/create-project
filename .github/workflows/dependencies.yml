@@ -77,8 +77,9 @@ jobs:
         if: steps.deps.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHECKS: ${{ steps.checks.outcome }}
         run: |
-          if [ "${{ steps.checks.outcome }}" = "success" ]; then
+          if [ "$CHECKS" = "success" ]; then
             bun scripts/open-pr.ts --branch bot/dependencies --title "Update dependencies" \
               --body-file .bot/report.md --label dependencies --auto-merge
           else
@@ -110,8 +111,9 @@ jobs:
       - id: existing
         env:
           GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          BRANCH: ${{ matrix.branch }}
         run: |
-          count=$(gh pr list --head "${{ matrix.branch }}" --state open --json number --jq length)
+          count=$(gh pr list --head "$BRANCH" --state open --json number --jq length)
           echo "open=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - if: steps.existing.outputs.open == 'false'
@@ -125,9 +127,10 @@ jobs:
       - if: steps.existing.outputs.open == 'false'
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          GROUP: ${{ matrix.group }}
         run: |
           mkdir -p .bot
-          bun run deps --major "${{ matrix.group }}" --report .bot/report.md
+          bun run deps --major "$GROUP" --report .bot/report.md
 
       - name: Migrate the templates with Claude
         if: steps.existing.outputs.open == 'false'
@@ -165,8 +168,10 @@ jobs:
         if: steps.existing.outputs.open == 'false'
         env:
           GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          BRANCH: ${{ matrix.branch }}
+          GROUP: ${{ matrix.group }}
         run: |
           [ -s .bot/pr.md ] || cp .bot/report.md .bot/pr.md
-          bun scripts/open-pr.ts --branch "${{ matrix.branch }}" \
-            --title "Update ${{ matrix.group }} to its next major version" \
+          bun scripts/open-pr.ts --branch "$BRANCH" \
+            --title "Update $GROUP to its next major version" \
             --body-file .bot/pr.md --label dependencies --label release:minor --label needs-review

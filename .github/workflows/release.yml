@@ -57,9 +57,10 @@ jobs:
 
       - env:
           GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           bun scripts/open-pr.ts --branch bot/release \
-            --title "Release v${{ needs.plan.outputs.version }}" \
+            --title "Release v$VERSION" \
             --body-file .bot/release.md --label release --auto-merge
 
   publish:
