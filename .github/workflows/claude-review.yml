@@ -1,0 +1,68 @@
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Release PRs only bump the version, and plain dependency bumps are covered by the smoke test
+    if: |
+      !github.event.pull_request.draft &&
+      github.head_ref != 'bot/release' &&
+      github.head_ref != 'bot/dependencies'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this PR to create-project, a Bun CLI that scaffolds projects. Read CLAUDE.md
+            first. The PR branch is checked out. CI already runs fmt, lint, typecheck, unit tests
+            and a smoke test that scaffolds, checks, builds and runs every variant, so focus on
+            what those can't catch:
+
+            - Bugs in the CLI, the scripts in scripts/ and the workflows, including workflow
+              security (untrusted input in `run:`, token permissions, what auto-merges)
+            - Generated code that is valid but wrong, such as a template string that interpolates
+              where it meant to output a literal `${`
+            - Drift between the generated code and the rules shipped with it in
+              src/templates/claude/ (CLAUDE.template.md, project-*.md, stack-web.md,
+              styling-*.md). Generated code should follow its own rules, and a changed rule should
+              match what gets generated
+            - Versions written into templates instead of src/templates/versions.json
+            - Project-, company- or person-specific details, since this repo is public
+            - A missing `release:minor` label on a PR that changes what gets generated or adds
+              CLI behaviour
+
+            Skip style points the formatter or linter handles. Only raise things worth changing.
+
+            Use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`) for
+            specific lines, and one `gh pr comment` with a short summary. If nothing is worth
+            raising, the summary is one line saying so.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
