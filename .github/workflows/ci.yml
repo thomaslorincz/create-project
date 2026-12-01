@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # The required status check on master. Bot PRs auto-merge only once this passes
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Reads the Bun version from packageManager in package.json
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run fmt:check
+
+      - run: bun run lint
+
+      - run: bun run typecheck
+
+      # Scaffolds every variant and runs its checks, tests, build and a deploy dry run
+      - run: bun run smoke
