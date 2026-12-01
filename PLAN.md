@@ -7,20 +7,16 @@ whether they're safe, and I only review the changes that need judgement.
 ## How it fits together
 
 ```text
- weekly: dependencies.yml ──► bot/dependencies PR (minor/patch) ──auto-merge──┐
-                         └──► bot/major-<group> PRs (Claude migrates) ──review─┤
- monthly: stack-review.yml ─► Claude PR/issue with stack and Claude Code changes ┤
- any project: /upstream ────► PR with a learning from that project ────review──┤
- me: @claude on an issue/PR ► Claude works on it ─────────────────────review──┤
-                                                                               ▼
-                                     ci.yml (fmt, lint, typecheck, smoke) on every PR
-                                     claude-review.yml on template changes
-                                                                               │
-                                                                     merge to master
-                                                                               ▼
- release.yml ──► bot/release PR (version bump + notes) ──auto-merge──► npm publish
-                                                                               ▼
- bun create @thomaslorincz/project ──► warns and offers to switch if it isn't the latest
+Changes come from:
+  weekly   dependencies.yml   minor/patch bumps           → bot/dependencies   (auto-merges)
+                              each major bump, by Claude  → bot/major-<group>  (I review)
+  monthly  stack-review.yml   stack + Claude Code changes → PR and/or issue    (I review)
+  any project  /upstream      a learning from a project   → PR                 (I review)
+  me       @claude on an issue or PR                      → PR                 (I review)
+
+Every PR:      ci.yml (fmt, lint, typecheck, smoke) + claude-review.yml on code changes
+After merging: release.yml → bot/release (version bump + notes, auto-merges) → npm publish
+Using it:      bun create @thomaslorincz/project warns and offers to switch if it's out of date
 ```
 
 ## Principles
