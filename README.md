@@ -21,18 +21,29 @@ and deployed to Cloudflare Workers.
 - [Claude Code](https://claude.com/claude-code) setup: a `CLAUDE.md` with my conventions and a `.claude/settings.json`. The master copies live in [`src/templates/claude/`](src/templates/claude/).
 - Bun install hardening: exact versions, no lifecycle scripts, and a 7-day minimum release age.
 
+For anything that isn't a web app, `--kind minimal` creates a Bun + TypeScript project with the
+same tooling (oxlint, oxfmt, `bun test`, CI, install hardening and Claude Code setup) and no
+frontend or backend. Its `CLAUDE.md` has the shared rules without the React, backend and database
+ones.
+
 ## Usage
 
 ```sh
 bun create @thomaslorincz/project my-project
 ```
 
-You'll be asked to pick a UI setup unless you pass `--ui`.
+You'll be asked to pick a kind and, for web projects, a UI setup unless you pass `--kind` and
+`--ui`.
+
+`bunx` can keep running a cached copy, so the CLI checks npm for a newer version when it starts.
+If there is one, it offers to re-run your command with it. Set
+`CREATE_PROJECT_SKIP_UPDATE_CHECK=1` to skip the check.
 
 ```text
 Options:
   --name <package-name>       Override the generated package name
-  --ui <ui>                   tailwind (default) | shadcn
+  --kind <kind>               web (default) | minimal
+  --ui <ui>                   tailwind (default) | shadcn, for web projects
   --force, -f                 Overwrite a non-empty target directory
   --no-install                Skip bun install after scaffolding
   --help, -h                  Show this help message
@@ -120,3 +131,17 @@ Template dependencies are pinned in `src/templates/*.ts`, and the shadcn CLI ver
 - An option to generate Python/ML container scaffolding.
 - An option to include [MapLibre](https://maplibre.org).
 - An option to include [React Three Fiber](https://r3f.docs.pmnd.rs).
+
+## How this repo stays up to date
+
+Bots keep the templates current, and CI's smoke test decides what's safe to merge. See
+[PLAN.md](PLAN.md) for the design and [docs/automation-setup.md](docs/automation-setup.md) for the
+one-time setup.
+
+- `dependencies.yml` (weekly) opens a PR with minor and patch updates that merges itself once CI
+  passes, and a PR per major update in which Claude has migrated the templates
+- `stack-review.yml` (monthly) has Claude check the stack's and Claude Code's release notes for
+  changes worth adopting
+- `release.yml` opens a release PR after changes to `src/`, and publishes to npm when it merges
+- Generated projects include an `/upstream` skill that proposes what they've learned back here
+- Mention `@claude` on an issue or PR to have Claude work on it

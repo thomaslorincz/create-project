@@ -4,19 +4,28 @@ import os from 'node:os';
 import path from 'node:path';
 import { stdin as input, stdout as output } from 'node:process';
 import readline from 'node:readline/promises';
+import packageJson from '../package.json';
 import { backendFiles } from './templates/backend.ts';
 import { claudeFiles } from './templates/claude.ts';
 import { frontendFiles } from './templates/frontend.ts';
+import { minimalFiles } from './templates/minimal.ts';
 import { rootFiles } from './templates/root.ts';
-import { type TemplateOptions, UI_CHOICES, type UiChoice } from './templates/types.ts';
-
-/** Pinned so scaffolds are reproducible. Bump it with the template dependencies */
-const SHADCN_VERSION = '4.23.0';
+import {
+  KIND_CHOICES,
+  type Kind,
+  type TemplateFiles,
+  type TemplateOptions,
+  UI_CHOICES,
+  type UiChoice,
+} from './templates/types.ts';
+import { npmVersion } from './templates/versions.ts';
+import { checkForUpdate } from './update-check.ts';
 
 interface CliOptions {
   force: boolean;
   help: boolean;
   install: boolean;
+  kind?: Kind;
   packageName?: string;
   projectName?: string;
   ui?: UiChoice;
@@ -36,18 +45,32 @@ export async function run(argv: string[]) {
     return;
   }
 
+  const updateExitCode = await checkForUpdate(argv);
+
+  if (updateExitCode !== undefined) {
+    process.exitCode = updateExitCode;
+    return;
+  }
+
   const projectName = options.projectName ?? (await promptProjectName());
   const targetDir = path.resolve(process.cwd(), projectName);
   const packageName = options.packageName ?? toPackageName(path.basename(targetDir));
 
   validatePackageName(packageName);
 
-  const ui = options.ui ?? (await promptUi());
+  const kind = options.kind ?? (await promptKind());
+
+  if (kind !== 'web' && options.ui) {
+    throw new Error('--ui only applies to --kind web.');
+  }
+
+  const ui = kind === 'web' ? (options.ui ?? (await promptUi())) : undefined;
 
   const scaffoldOptions: ScaffoldOptions = {
     bunVersion: Bun.version,
     force: options.force,
     install: options.install,
+    kind,
     packageName,
     targetDir,
     ui,
@@ -85,7 +108,7 @@ async function getOptions(argv: string[]): Promise<CliOptions> {
 
     const [flag, inlineValue] = arg.split(/=(.*)/s, 2);
 
-    if (flag === '--name' || flag === '--ui') {
+    if (flag === '--name' || flag === '--ui' || flag === '--kind') {
       const value = inlineValue ?? argv[index + 1];
 
       if (!value) {
@@ -97,6 +120,8 @@ async function getOptions(argv: string[]): Promise<CliOptions> {
 
       if (flag === '--name') {
         options.packageName = value;
+      } else if (flag === '--kind') {
+        options.kind = parseKind(value);
       } else {
         options.ui = parseUi(value);
       }
@@ -134,6 +159,35 @@ async function promptProjectName() {
   }
 }
 
+async function promptKind(): Promise<Kind> {
+  if (!input.isTTY) {
+    return 'web';
+  }
+
+  const rl = readline.createInterface({ input, output });
+
+  try {
+    console.log('\nKind:');
+    console.log('  web     - Full stack: Vite React frontend and a Cloudflare Worker backend');
+    console.log("  minimal - Bun + TypeScript, for anything that isn't a web app");
+
+    const answer = await rl.question('\nSelect kind (Enter for web): ');
+    return answer.trim() ? parseKind(answer.trim()) : 'web';
+  } finally {
+    rl.close();
+  }
+}
+
+function parseKind(value: string): Kind {
+  const kind = value.toLowerCase();
+
+  if (KIND_CHOICES.some((choice) => choice === kind)) {
+    return kind as Kind;
+  }
+
+  throw new Error(`Unknown kind "${value}". Use: ${KIND_CHOICES.join(', ')}.`);
+}
+
 async function promptUi(): Promise<UiChoice> {
   if (!input.isTTY) {
     return 'tailwind';
@@ -165,17 +219,22 @@ function parseUi(value: string): UiChoice {
 
 async function scaffold(options: ScaffoldOptions) {
   await prepareTargetDirectory(options);
-  await writeFiles(options.targetDir, {
-    ...rootFiles(options),
-    ...claudeFiles(options),
-    ...backendFiles(options),
-    ...frontendFiles(options),
-  });
+  await writeFiles(options.targetDir, projectFiles(options));
 
   if (options.install) {
     await runCommand('bun', ['install'], options.targetDir);
     await runPostInstallCommands(options);
   }
+}
+
+function projectFiles(options: TemplateOptions): TemplateFiles {
+  const files = { ...rootFiles(options), ...claudeFiles(options) };
+
+  if (options.kind === 'minimal') {
+    return { ...files, ...minimalFiles(options) };
+  }
+
+  return { ...files, ...backendFiles(options), ...frontendFiles(options) };
 }
 
 async function prepareTargetDirectory({ force, targetDir }: ScaffoldOptions) {
@@ -224,14 +283,16 @@ async function runPostInstallCommands(options: ScaffoldOptions) {
   if (options.ui === 'shadcn') {
     await runCommand('bunx', shadcnInitArgs(), path.join(options.targetDir, 'frontend'));
   }
+  if (options.kind === 'web') {
+    await runCommand('bun', ['run', 'cf-typegen'], path.join(options.targetDir, 'backend'));
+  }
 
-  await runCommand('bun', ['run', 'cf-typegen'], path.join(options.targetDir, 'backend'));
   await runCommand('bun', ['run', 'fmt'], options.targetDir);
 }
 
 function shadcnInitArgs() {
   return [
-    `shadcn@${SHADCN_VERSION}`,
+    `shadcn@${npmVersion('shadcn')}`,
     'init',
     '--template=vite',
     '--base=radix',
@@ -307,14 +368,15 @@ function validatePackageName(packageName: string) {
 }
 
 function printHelp() {
-  console.log(`create-project
+  console.log(`create-project ${packageJson.version}
 
 Usage:
   create-project <project-name> [options]
 
 Options:
   --name <package-name>       Override the generated package name
-  --ui <ui>                   tailwind (default) | shadcn
+  --kind <kind>               web (default) | minimal
+  --ui <ui>                   tailwind (default) | shadcn, for web projects
   --force, -f                 Overwrite a non-empty target directory
   --no-install                Skip bun install after scaffolding
   --help, -h                  Show this help message
@@ -323,6 +385,18 @@ Options:
 
 function printNextSteps(options: ScaffoldOptions) {
   const relativeTarget = path.relative(process.cwd(), options.targetDir) || '.';
+
+  if (options.kind === 'minimal') {
+    const installSteps = options.install ? '' : '  bun install\n  bun run fmt\n';
+    console.log(`
+Done. Next steps:
+
+  cd ${relativeTarget}
+${installSteps}  bun run start
+`);
+    return;
+  }
+
   const shadcnStep =
     options.ui === 'shadcn' ? `  (cd frontend && bunx ${shadcnInitArgs().join(' ')})\n` : '';
   const installSteps = options.install

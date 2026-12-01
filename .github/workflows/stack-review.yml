@@ -1,0 +1,87 @@
+name: Stack review
+
+# Monthly, Claude looks for changes in the stack and in Claude Code that a version bump doesn't
+# bring: new recommended setup, deprecations, new settings worth adopting
+on:
+  schedule:
+    - cron: '0 14 1 * *' # The 1st of each month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stack-review
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # BOT_TOKEN, so the PR triggers CI
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.BOT_TOKEN }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            This is create-project, a Bun CLI that scaffolds projects and holds the master Claude
+            Code setup for all of the owner's projects. Read CLAUDE.md, PLAN.md, and everything in
+            src/templates/ and src/templates/claude/ first.
+
+            Versions are bumped weekly by dependencies.yml, so don't change versions here. Your
+            job is what a version bump doesn't bring. For each tool the templates use (Bun,
+            TypeScript, Vite, React, the React Compiler, React Router, TanStack Query, Tailwind
+            CSS, shadcn/ui, Hono, Zod, Drizzle, Cloudflare Workers and Wrangler, Hyperdrive,
+            Supabase, oxlint, oxfmt, Vitest, GitHub Actions) and for Claude Code itself, find
+            what changed in roughly the last two months, from official release notes, changelogs,
+            blogs and docs. Look for:
+
+            - Setup or configuration that is now recommended, or defaults that changed
+            - Deprecated APIs, options or patterns that the templates still use
+            - New lint rules or compiler options worth turning on
+            - Claude Code: new settings, permission rules, hooks, skills, or CLAUDE.md practices
+              worth adopting in src/templates/claude/ (and in this repo's .claude/)
+
+            Then:
+            1. Make the changes you're confident about: backed by an official recommendation,
+               small and verifiable. Run `bun run fmt`, `bun run lint`, `bun run typecheck`,
+               `bun run test` and `bun run smoke` until they pass. Write .bot/pr.md describing
+               each change, why, and a link to the source.
+            2. Write the judgement calls (bigger changes, matters of taste, things worth trying)
+               to .bot/issue.md, each with a link and your recommendation. Don't create the file
+               if there are none.
+
+            No change is better than a speculative one. Don't commit or push; the workflow does.
+          claude_args: |
+            --allowedTools "Bash(bun run fmt),Bash(bun run fmt:check),Bash(bun run lint),Bash(bun run lint:fix),Bash(bun run typecheck),Bash(bun run test),Bash(bun run smoke),Bash(bun run smoke:*),Bash(bun install),Bash(git diff:*),Bash(git status),WebFetch,WebSearch"
+            --disallowedTools "Bash(git commit:*),Bash(git push:*)"
+
+      - name: Open the PR
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          mkdir -p .bot
+          [ -s .bot/pr.md ] || echo "Stack review changes." > .bot/pr.md
+          bun scripts/open-pr.ts --branch bot/stack-review --title "Stack review $(date +%Y-%m)" \
+            --body-file .bot/pr.md --label needs-review --label release:minor
+
+      - name: Open an issue for the judgement calls
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          if [ -s .bot/issue.md ]; then
+            gh issue create --title "Stack review $(date +%Y-%m): to decide" --body-file .bot/issue.md
+          fi

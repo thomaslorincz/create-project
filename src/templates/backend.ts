@@ -1,4 +1,5 @@
 import { json, type TemplateFiles, type TemplateOptions } from './types.ts';
+import { compatibilityDate, pin } from './versions.ts';
 
 /** The database that `supabase start` runs locally */
 const LOCAL_DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -37,21 +38,15 @@ function backendPackageJson({ packageName }: TemplateOptions) {
       'db:generate': 'drizzle-kit generate',
       'db:migrate': 'drizzle-kit migrate',
     },
-    dependencies: {
-      '@hono/zod-validator': '0.9.1',
-      'drizzle-orm': '0.45.4',
-      hono: '4.13.18',
-      pg: '8.23.1',
-      zod: '4.6.7',
-    },
-    devDependencies: {
-      '@types/node': '26.6.6',
-      '@types/pg': '8.23.1',
-      'drizzle-kit': '0.31.11',
-      typescript: '7.0.2',
-      vitest: '5.1.0',
-      wrangler: '4.161.0',
-    },
+    dependencies: pin('@hono/zod-validator', 'drizzle-orm', 'hono', 'pg', 'zod'),
+    devDependencies: pin(
+      '@types/node',
+      '@types/pg',
+      'drizzle-kit',
+      'typescript',
+      'vitest',
+      'wrangler',
+    ),
   });
 }
 
@@ -60,7 +55,7 @@ function wranglerJsonc({ workerName }: TemplateOptions) {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "${workerName}",
   "main": "src/index.ts",
-  "compatibility_date": "2026-11-01",
+  "compatibility_date": "${compatibilityDate}",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": true,

@@ -108,11 +108,26 @@ confirm, opens a PR. The generated `CLAUDE.md` tells Claude to suggest it.
   (new recommended config, deprecated patterns, new Claude Code settings worth adopting) and an
   issue for judgement calls
 
+## Status
+
+| Piece                      | PR  |
+| -------------------------- | --- |
+| This plan                  | #1  |
+| 1. CI                      | #2  |
+| 2. Dependency bumps        | #3  |
+| 3. Releases                | #4  |
+| 4. CLI update check        | #5  |
+| 5. Smoke test runs the app | #6  |
+| 6. `--kind minimal`        | #7  |
+| 7. `/upstream`             | #8  |
+| 8. Claude workflows        | #9  |
+
 ## Setup I have to do
 
-See the PR descriptions. In short: a `BOT_TOKEN` secret so bot PRs trigger CI, a Claude token
-secret and the Claude GitHub App, npm trusted publishing for `release.yml`, allowing auto-merge
-and a ruleset that requires the `Checks` status check on `master`.
+Step by step in [`docs/automation-setup.md`](docs/automation-setup.md): a `BOT_TOKEN` secret so
+bot PRs trigger CI, a Claude token secret and the Claude GitHub App, npm trusted publishing for
+`release.yml`, allowing auto-merge, and a ruleset that requires the `Checks` status check on
+`master`.
 
 ## Later
 

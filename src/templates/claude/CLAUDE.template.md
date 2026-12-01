@@ -2,24 +2,21 @@
 
 ## Project
 
-- Bun workspace with two packages:
-  - `frontend`: React 19, Vite, {{uiStack}}, React Router, TanStack Query
-  - `backend`: Hono on Cloudflare Workers, with Drizzle ORM on Supabase Postgres through Hyperdrive
-- In development, Vite on port 5173 proxies `/api` to the Worker on port 8787. In production, the Worker serves the built frontend as static assets
-- After changing `backend/wrangler.jsonc`, run `bun run --cwd backend cf-typegen` to regenerate `worker-configuration.d.ts`
+{{project}}
 - Use Bun for everything: `bun install`, `bun add`, `bun run`, `bunx`. Not npm, npx, yarn or pnpm
 
 ## General
 
-- Do not build solutions when you are finished. Do not run build or deploy commands (e.g. `vite build`, `bun run build`, `bun run deploy`). The check scripts below are not builds and are allowed
+- Do not build solutions when you are finished. Do not run build, deploy or publish commands (e.g. `bun run build`, `bun run deploy`). The check scripts below are not builds and are allowed
+- When something you learn here would help every new project, not just this one (a rule that had to be repeated, a settings change, a fix to a generated config file), suggest that the user run `/upstream` to propose it to the template this project came from
 
 ## Checks
 
 - Before finishing any code change, run these from the repo root. They need no credentials, database, or network access, so run them freely:
   - `bun run fmt`. Formats in place; the whole repo is kept formatted
-  - `bun run lint`. oxlint with type-aware rules, covering every workspace
-  - `bun run typecheck`. Typechecks every workspace
-  - `bun run test`. Runs every workspace's tests
+  - `bun run lint`. oxlint with type-aware rules, across the whole repo
+  - `bun run typecheck`. Typechecks everything
+  - `bun run test`. Runs all the tests
 - The project must stay fully clean: zero lint findings and zero type errors
 - Fix the underlying issue rather than silencing a check. Don't disable lint rules, add `oxlint-disable` comments, or use `@ts-expect-error`/`@ts-ignore`/`any` to get a check passing. If a suppression is genuinely unavoidable, add a `-- reason` comment and call it out
 
@@ -28,25 +25,4 @@
 - Prefer interfaces over types unless an interface is not possible
 - Avoid using ReturnType over defining standalone types for return values
 
-## React
-
-- Prefer export default function Component over having an export at the end of the file
-- Prefer component props to be named just Props instead of ComponentNameProps for simplicity
-- Use React Query for server state
-- Avoid useEffect unless it is applicable and necessary
-- React Compiler is enabled, so components and hooks are memoized automatically. Don't add useMemo or useCallback unless the compiler can't handle the case, such as a value passed to a non-React consumer
-
-{{styling}}
-
-## Backend
-
-- One Hono router per resource in `backend/src/routers/`, mounted under `/api` in `backend/src/index.ts`
-- Validate request input with `zValidator` from `@hono/zod-validator`
-- Use the database through `c.var.db`, which `dbMiddleware` sets
-
-## Database
-
-- **NEVER run migrations or SQL scripts against the live/production database**. This includes files in `backend/db/migrations/` and any ad-hoc SQL executed via `psql`, drizzle-kit, or similar tools
-- When changing `backend/src/schema.ts`, change the schema only. Don't create, edit, or delete files in `backend/db/migrations/`, and don't run drizzle-kit. The user generates and applies migrations
-- Call `.enableRLS()` on every new table. Supabase exposes the `public` schema through its Data API, and RLS with no policies keeps tables private to the Worker
-- If database work is needed, limit it to the local Supabase database, and only when the user has clearly requested it. When unsure which environment a connection string targets, stop and ask before running anything
+{{stack}}

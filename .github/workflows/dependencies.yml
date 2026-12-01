@@ -1,0 +1,177 @@
+name: Dependencies
+
+on:
+  schedule:
+    - cron: '0 13 * * 1' # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependencies
+
+jobs:
+  update:
+    name: Minor and patch updates
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # Lets claude-code-action authenticate as the Claude GitHub App
+      id-token: write
+    outputs:
+      majors: ${{ steps.deps.outputs.majors }}
+    steps:
+      # BOT_TOKEN, so the pushed branch triggers CI
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.BOT_TOKEN }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - id: deps
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .bot
+          bun run deps --write --report .bot/report.md --majors-json .bot/majors.json
+          echo "majors=$(cat .bot/majors.json)" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: checks
+        if: steps.deps.outputs.changed == 'true'
+        continue-on-error: true
+        run: bun run fmt:check && bun run lint && bun run typecheck && bun run test && bun run smoke
+
+      - name: Fix the templates with Claude
+        if: steps.deps.outputs.changed == 'true' && steps.checks.outcome == 'failure'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            This is create-project, a Bun CLI that scaffolds projects. Read CLAUDE.md first.
+
+            `bun run deps --write` has just applied minor and patch updates to the pinned versions
+            (summary in .bot/report.md), and the checks or smoke test now fail. Find out why, using
+            the changelogs of the updated packages, and fix the templates in src/templates/ (or the
+            scaffolder) so `bun run fmt:check`, `bun run lint`, `bun run typecheck`,
+            `bun run test` and `bun run smoke` all pass. Follow CLAUDE.md: fix the cause, don't
+            silence checks. Don't downgrade a package unless the new version is broken upstream,
+            and if you do, say which and why.
+
+            When done, append a section to .bot/report.md headed "## Changes by Claude" that says
+            what broke and what you changed. Don't commit or push; the workflow does that.
+          claude_args: |
+            --allowedTools "Bash(bun run fmt),Bash(bun run fmt:check),Bash(bun run lint),Bash(bun run lint:fix),Bash(bun run typecheck),Bash(bun run test),Bash(bun run smoke),Bash(bun run smoke:*),Bash(bun install),Bash(git diff:*),Bash(git status),WebFetch,WebSearch"
+            --disallowedTools "Bash(git commit:*),Bash(git push:*)"
+
+      - name: Open the PR
+        if: steps.deps.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHECKS: ${{ steps.checks.outcome }}
+        run: |
+          if [ "$CHECKS" = "success" ]; then
+            bun scripts/open-pr.ts --branch bot/dependencies --title "Update dependencies" \
+              --body-file .bot/report.md --label dependencies --auto-merge
+          else
+            printf '\n> [!IMPORTANT]\n> The checks failed after the update and Claude changed code to fix them. Review before merging.\n' >> .bot/report.md
+            bun scripts/open-pr.ts --branch bot/dependencies --title "Update dependencies" \
+              --body-file .bot/report.md --label dependencies --label needs-review
+          fi
+
+  major:
+    name: Major update (${{ matrix.group }})
+    needs: update
+    if: needs.update.outputs.majors != '' && needs.update.outputs.majors != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.update.outputs.majors) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.BOT_TOKEN }}
+
+      # One open PR per group. Close it to have it redone from scratch
+      - id: existing
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          BRANCH: ${{ matrix.branch }}
+        run: |
+          count=$(gh pr list --head "$BRANCH" --state open --json number --jq length)
+          echo "open=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.existing.outputs.open == 'false'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - if: steps.existing.outputs.open == 'false'
+        run: bun install --frozen-lockfile
+
+      - if: steps.existing.outputs.open == 'false'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          mkdir -p .bot
+          bun run deps --major "$GROUP" --report .bot/report.md
+
+      - name: Migrate the templates with Claude
+        if: steps.existing.outputs.open == 'false'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            This is create-project, a Bun CLI that scaffolds projects. Read CLAUDE.md first.
+
+            `bun run deps --major ${{ matrix.group }}` has just moved these packages to a new major
+            version (summary in .bot/report.md). Your job is the check CLAUDE.md asks for on every
+            major bump: make sure the generated code matches the library's current API and
+            recommended usage, not only that the checks pass.
+
+            1. Read the release notes, changelog and migration guide for every version between
+               the old and new one, from the package's official repository or docs.
+            2. Find everything in src/templates/ (and the scaffolder in src/) that the changes
+               affect: imports, config files, APIs, defaults that changed, newly recommended setup.
+               Update it. Check the rules in src/templates/claude/ too, in case one is now wrong.
+            3. Run `bun run fmt`, `bun run lint`, `bun run typecheck`, `bun run test` and
+               `bun run smoke` until they all pass.
+            4. If the upgrade can't be done yet (for example a peer dependency doesn't support the
+               new version), leave your best attempt and explain exactly what is blocking.
+
+            Then write the PR description to .bot/pr.md: what changed upstream that matters here,
+            what you changed and why, anything to check by hand, and links to the notes you used.
+            Finish it with the contents of .bot/report.md. Don't commit or push; the workflow does
+            that.
+          claude_args: |
+            --allowedTools "Bash(bun run fmt),Bash(bun run fmt:check),Bash(bun run lint),Bash(bun run lint:fix),Bash(bun run typecheck),Bash(bun run test),Bash(bun run smoke),Bash(bun run smoke:*),Bash(bun install),Bash(git diff:*),Bash(git status),WebFetch,WebSearch"
+            --disallowedTools "Bash(git commit:*),Bash(git push:*)"
+
+      - name: Open the PR
+        if: steps.existing.outputs.open == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          BRANCH: ${{ matrix.branch }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          [ -s .bot/pr.md ] || cp .bot/report.md .bot/pr.md
+          bun scripts/open-pr.ts --branch "$BRANCH" \
+            --title "Update $GROUP to its next major version" \
+            --body-file .bot/pr.md --label dependencies --label release:minor --label needs-review
