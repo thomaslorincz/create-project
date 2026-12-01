@@ -30,3 +30,8 @@
 
 - Prefer interfaces over types unless an interface is not possible
 - Avoid using ReturnType over defining standalone types for return values
+
+## Releases
+
+- Don't bump the version in `package.json` by hand. After a merge to `master` that changes `src/`, `release.yml` opens a `bot/release` PR with the next version and release notes, which auto-merges once CI passes and then publishes to npm (`scripts/release.ts` decides what to do)
+- Releases are patches by default. Label a PR `release:minor` for new features or changes in what gets generated, and `release:major` for breaking changes to the CLI's options
