@@ -11,3 +11,6 @@ coverage
 !.vscode/settings.json
 
 tmp-*
+
+# Scratch files the bot workflows write, such as PR descriptions
+.bot

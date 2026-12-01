@@ -14,6 +14,7 @@
   - `bun run fmt`
   - `bun run lint`
   - `bun run typecheck`
+  - `bun run test` (unit tests for the scripts in `scripts/`)
 - After changing anything in `src/templates/` or how the CLI scaffolds, also run `bun run smoke`. It scaffolds every UI variant into a temp directory and runs the generated project's checks, tests, build and a deploy dry run. It needs network access to install packages
 - CI (`.github/workflows/ci.yml`) runs the same checks and the smoke test on every PR. Its `Checks` job is the required status check on `master`
 - Fix the underlying issue rather than silencing a check. Don't disable lint rules, add `oxlint-disable` comments, or use `@ts-expect-error`/`@ts-ignore`/`any` to get a check passing
@@ -21,6 +22,8 @@
 ## Dependencies
 
 - Pin exact versions in the templates, published at least 7 days ago. The generated `bunfig.toml` sets `minimumReleaseAge`, which rejects newer versions
+- Every version the templates use lives in `src/templates/versions.json` (npm packages, GitHub Actions and the Workers compatibility date). Templates read it through `src/templates/versions.ts` (`pin()`, `npmVersion()`, `action()`), so never write a version into a template directly. A new package goes into `versions.json` first
+- `bun run deps` reports what's out of date. `bun run deps --write` applies minor/patch updates everywhere, including this repo's devDependencies, Bun version and workflow Actions. `bun run deps --major <group>` applies one major update. The weekly `dependencies.yml` workflow runs these and opens the PRs
 - When bumping a major version, check the generated code still matches the library's current API, not only that the smoke test passes
 
 ## TypeScript
