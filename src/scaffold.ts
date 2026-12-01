@@ -4,12 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { stdin as input, stdout as output } from 'node:process';
 import readline from 'node:readline/promises';
+import packageJson from '../package.json';
 import { backendFiles } from './templates/backend.ts';
 import { claudeFiles } from './templates/claude.ts';
 import { frontendFiles } from './templates/frontend.ts';
 import { rootFiles } from './templates/root.ts';
 import { type TemplateOptions, UI_CHOICES, type UiChoice } from './templates/types.ts';
 import { npmVersion } from './templates/versions.ts';
+import { checkForUpdate } from './update-check.ts';
 
 interface CliOptions {
   force: boolean;
@@ -31,6 +33,13 @@ export async function run(argv: string[]) {
 
   if (options.help) {
     printHelp();
+    return;
+  }
+
+  const updateExitCode = await checkForUpdate(argv);
+
+  if (updateExitCode !== undefined) {
+    process.exitCode = updateExitCode;
     return;
   }
 
@@ -305,7 +314,7 @@ function validatePackageName(packageName: string) {
 }
 
 function printHelp() {
-  console.log(`create-project
+  console.log(`create-project ${packageJson.version}
 
 Usage:
   create-project <project-name> [options]

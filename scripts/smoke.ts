@@ -13,6 +13,9 @@ const uis: readonly UiChoice[] = uiIndex === -1 ? UI_CHOICES : [args[uiIndex + 1
 
 const repoRoot = path.resolve(import.meta.dir, '..');
 
+// The scaffolds below should use this checkout, not offer to switch to the published version
+process.env.CREATE_PROJECT_SKIP_UPDATE_CHECK = '1';
+
 function run(command: string, commandArgs: string[], cwd: string) {
   console.log(`\n[smoke] ${path.basename(cwd)}$ ${[command, ...commandArgs].join(' ')}`);
   const result = spawnSync(command, commandArgs, { cwd, stdio: 'inherit' });

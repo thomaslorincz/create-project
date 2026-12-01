@@ -29,6 +29,10 @@ bun create @thomaslorincz/project my-project
 
 You'll be asked to pick a UI setup unless you pass `--ui`.
 
+`bunx` can keep running a cached copy, so the CLI checks npm for a newer version when it starts.
+If there is one, it offers to re-run your command with it. Set
+`CREATE_PROJECT_SKIP_UPDATE_CHECK=1` to skip the check.
+
 ```text
 Options:
   --name <package-name>       Override the generated package name

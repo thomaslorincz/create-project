@@ -14,7 +14,7 @@
   - `bun run fmt`
   - `bun run lint`
   - `bun run typecheck`
-  - `bun run test` (unit tests for the scripts in `scripts/`)
+  - `bun run test` (unit tests, `*.test.ts` next to the code. They're left out of the published package)
 - After changing anything in `src/templates/` or how the CLI scaffolds, also run `bun run smoke`. It scaffolds every UI variant into a temp directory and runs the generated project's checks, tests, build and a deploy dry run. It needs network access to install packages
 - CI (`.github/workflows/ci.yml`) runs the same checks and the smoke test on every PR. Its `Checks` job is the required status check on `master`
 - Fix the underlying issue rather than silencing a check. Don't disable lint rules, add `oxlint-disable` comments, or use `@ts-expect-error`/`@ts-ignore`/`any` to get a check passing
