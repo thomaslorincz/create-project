@@ -35,5 +35,7 @@ jobs:
 
       - run: bun run typecheck
 
+      - run: bun run test
+
       # Scaffolds every variant and runs its checks, tests, build and a deploy dry run
       - run: bun run smoke
