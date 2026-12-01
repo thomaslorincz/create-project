@@ -131,3 +131,17 @@ Template dependencies are pinned in `src/templates/*.ts`, and the shadcn CLI ver
 - An option to generate Python/ML container scaffolding.
 - An option to include [MapLibre](https://maplibre.org).
 - An option to include [React Three Fiber](https://r3f.docs.pmnd.rs).
+
+## How this repo stays up to date
+
+Bots keep the templates current, and CI's smoke test decides what's safe to merge. See
+[PLAN.md](PLAN.md) for the design and [docs/automation-setup.md](docs/automation-setup.md) for the
+one-time setup.
+
+- `dependencies.yml` (weekly) opens a PR with minor and patch updates that merges itself once CI
+  passes, and a PR per major update in which Claude has migrated the templates
+- `stack-review.yml` (monthly) has Claude check the stack's and Claude Code's release notes for
+  changes worth adopting
+- `release.yml` opens a release PR after changes to `src/`, and publishes to npm when it merges
+- Generated projects include an `/upstream` skill that proposes what they've learned back here
+- Mention `@claude` on an issue or PR to have Claude work on it
