@@ -6,6 +6,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.107.1",
     "@types/babel__core": "7.20.5",
+    "@types/bun": "1.4.4",
     "@types/node": "26.6.6",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.0",

@@ -1,16 +1,27 @@
-// Scaffolds a project for each UI choice into a temp directory and runs its checks, build and a
-// deploy dry run, then starts the Worker and makes requests to it.
-// Usage: bun run smoke [--ui tailwind|shadcn] [--keep]
+// Scaffolds every variant (each web UI choice, and minimal) into a temp directory and runs its
+// checks and tests. Web projects are also built, deploy-dry-run, and started so the running Worker
+// can be checked.
+// Usage: bun run smoke [--variant tailwind|shadcn|minimal] [--keep]
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { UI_CHOICES, type UiChoice } from '../src/templates/types.ts';
+import { UI_CHOICES } from '../src/templates/types.ts';
+
+/** Each web UI choice, plus the minimal kind */
+const VARIANTS = [...UI_CHOICES, 'minimal'] as const;
+type Variant = (typeof VARIANTS)[number];
 
 const args = process.argv.slice(2);
 const keep = args.includes('--keep');
-const uiIndex = args.indexOf('--ui');
-const uis: readonly UiChoice[] = uiIndex === -1 ? UI_CHOICES : [args[uiIndex + 1] as UiChoice];
+const variantIndex = args.indexOf('--variant');
+const requested = variantIndex === -1 ? undefined : args[variantIndex + 1];
+
+if (requested !== undefined && !VARIANTS.some((variant) => variant === requested)) {
+  throw new Error(`Unknown variant "${requested}". Use: ${VARIANTS.join(', ')}.`);
+}
+
+const variants: readonly Variant[] = requested ? [requested as Variant] : VARIANTS;
 
 const repoRoot = path.resolve(import.meta.dir, '..');
 
@@ -114,16 +125,25 @@ async function checkRunningWorker(backendDir: string) {
   }
 }
 
-for (const ui of uis) {
-  const tempDir = await mkdtemp(path.join(os.tmpdir(), `create-project-smoke-${ui}-`));
+for (const variant of variants) {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), `create-project-smoke-${variant}-`));
   const projectDir = path.join(tempDir, 'smoke-app');
+  const options =
+    variant === 'minimal' ? ['--kind', 'minimal'] : ['--kind', 'web', '--ui', variant];
 
   try {
-    run('bun', [path.join(repoRoot, 'src/index.ts'), 'smoke-app', '--ui', ui], tempDir);
+    run('bun', [path.join(repoRoot, 'src/index.ts'), 'smoke-app', ...options], tempDir);
     run('bun', ['run', 'fmt:check'], projectDir);
     run('bun', ['run', 'lint'], projectDir);
     run('bun', ['run', 'typecheck'], projectDir);
     run('bun', ['run', 'test'], projectDir);
+
+    if (variant === 'minimal') {
+      run('bun', ['run', 'start'], projectDir);
+      console.log(`\n[smoke] ${variant}: passed`);
+      continue;
+    }
+
     run('bun', ['run', 'build'], projectDir);
     run(
       'bunx',
@@ -131,7 +151,7 @@ for (const ui of uis) {
       path.join(projectDir, 'backend'),
     );
     await checkRunningWorker(path.join(projectDir, 'backend'));
-    console.log(`\n[smoke] ${ui}: passed`);
+    console.log(`\n[smoke] ${variant}: passed`);
   } finally {
     if (keep) {
       console.log(`[smoke] kept ${projectDir}`);

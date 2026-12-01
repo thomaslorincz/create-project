@@ -21,13 +21,19 @@ and deployed to Cloudflare Workers.
 - [Claude Code](https://claude.com/claude-code) setup: a `CLAUDE.md` with my conventions and a `.claude/settings.json`. The master copies live in [`src/templates/claude/`](src/templates/claude/).
 - Bun install hardening: exact versions, no lifecycle scripts, and a 7-day minimum release age.
 
+For anything that isn't a web app, `--kind minimal` creates a Bun + TypeScript project with the
+same tooling (oxlint, oxfmt, `bun test`, CI, install hardening and Claude Code setup) and no
+frontend or backend. Its `CLAUDE.md` has the shared rules without the React, backend and database
+ones.
+
 ## Usage
 
 ```sh
 bun create @thomaslorincz/project my-project
 ```
 
-You'll be asked to pick a UI setup unless you pass `--ui`.
+You'll be asked to pick a kind and, for web projects, a UI setup unless you pass `--kind` and
+`--ui`.
 
 `bunx` can keep running a cached copy, so the CLI checks npm for a newer version when it starts.
 If there is one, it offers to re-run your command with it. Set
@@ -36,7 +42,8 @@ If there is one, it offers to re-run your command with it. Set
 ```text
 Options:
   --name <package-name>       Override the generated package name
-  --ui <ui>                   tailwind (default) | shadcn
+  --kind <kind>               web (default) | minimal
+  --ui <ui>                   tailwind (default) | shadcn, for web projects
   --force, -f                 Overwrite a non-empty target directory
   --no-install                Skip bun install after scaffolding
   --help, -h                  Show this help message

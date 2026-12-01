@@ -1,10 +1,15 @@
+export const KIND_CHOICES = ['web', 'minimal'] as const;
+export type Kind = (typeof KIND_CHOICES)[number];
+
 export const UI_CHOICES = ['tailwind', 'shadcn'] as const;
 export type UiChoice = (typeof UI_CHOICES)[number];
 
 export interface TemplateOptions {
   bunVersion: string;
+  kind: Kind;
   packageName: string;
-  ui: UiChoice;
+  /** Only for web projects */
+  ui?: UiChoice;
   workerName: string;
 }
 

@@ -1,0 +1,5 @@
+- Bun workspace with two packages:
+  - `frontend`: React 19, Vite, {{uiStack}}, React Router, TanStack Query
+  - `backend`: Hono on Cloudflare Workers, with Drizzle ORM on Supabase Postgres through Hyperdrive
+- In development, Vite on port 5173 proxies `/api` to the Worker on port 8787. In production, the Worker serves the built frontend as static assets
+- After changing `backend/wrangler.jsonc`, run `bun run --cwd backend cf-typegen` to regenerate `worker-configuration.d.ts`

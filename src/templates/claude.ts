@@ -22,15 +22,31 @@ function fill(template: string, values: Record<string, string>) {
   });
 }
 
-export function claudeFiles({ packageName, ui }: TemplateOptions): TemplateFiles {
+/** The kind-specific parts of the CLAUDE.md template */
+function sections({ kind, ui = 'tailwind' }: TemplateOptions) {
+  if (kind === 'minimal') {
+    return { project: readTemplate('project-minimal.md').trim(), stack: '' };
+  }
+
+  return {
+    project: fill(readTemplate('project-web.md'), {
+      uiStack: ui === 'shadcn' ? 'Tailwind CSS with shadcn/ui' : 'Tailwind CSS',
+    }).trim(),
+    stack: fill(readTemplate('stack-web.md'), {
+      styling: readTemplate(`styling-${ui}.md`).trim(),
+    }).trim(),
+  };
+}
+
+export function claudeFiles(options: TemplateOptions): TemplateFiles {
   const claudeMd = fill(readTemplate('CLAUDE.template.md'), {
-    projectName: packageName,
-    uiStack: ui === 'shadcn' ? 'Tailwind CSS with shadcn/ui' : 'Tailwind CSS',
-    styling: readTemplate(`styling-${ui}.md`).trim(),
+    projectName: options.packageName,
+    ...sections(options),
   });
 
   return {
-    'CLAUDE.md': claudeMd,
+    // An empty section leaves extra blank lines behind
+    'CLAUDE.md': `${claudeMd.replace(/\n{3,}/g, '\n\n').trimEnd()}\n`,
     '.claude/settings.json': readTemplate('settings.json'),
   };
 }

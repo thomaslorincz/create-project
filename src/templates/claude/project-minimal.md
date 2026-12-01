@@ -1,0 +1,2 @@
+- Bun + TypeScript project. Source lives in `src/`, with tests next to the code as `*.test.ts`, run by `bun test`
+- Run it with `bun run start`
