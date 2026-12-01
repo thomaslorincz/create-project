@@ -172,13 +172,14 @@ function main() {
     run(
       'gh',
       [
-        'label',
-        'create',
-        label,
-        '--color',
-        known?.color ?? 'ededed',
-        '--description',
-        known?.description ?? '',
+        'api',
+        `repos/${repo}/labels`,
+        '-f',
+        `name=${label}`,
+        '-f',
+        `color=${known?.color ?? 'ededed'}`,
+        '-f',
+        `description=${known?.description ?? ''}`,
       ],
       { allowFailure: true },
     );
