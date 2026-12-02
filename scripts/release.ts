@@ -90,21 +90,75 @@ export function highestBump(bumps: Bump[]): Bump {
   return 'patch';
 }
 
-function pullRequestsFor(sha: string): PullRequest[] {
+/** Runs a gh api call and parses its --jq output, or returns undefined outside GitHub Actions */
+function ghApi<T>(args: string[]): T | undefined {
   const repo = process.env.GITHUB_REPOSITORY;
 
   if (!repo) {
-    return [];
+    return undefined;
   }
 
-  const output = run('gh', [
-    'api',
-    `repos/${repo}/commits/${sha}/pulls`,
-    '--jq',
-    '[.[] | select(.merged_at != null) | {number, title, labels: [.labels[].name]}]',
-  ]);
+  return JSON.parse(run('gh', ['api', ...args.map((arg) => arg.replace('{repo}', repo))])) as T;
+}
 
-  return JSON.parse(output) as PullRequest[];
+/** PRs merged since a commit, keyed by the commits each PR added */
+function pullRequestsByCommit(since: string) {
+  const mergedSince = new Date(Number(run('git', ['log', '-1', '--format=%ct', since])) * 1000)
+    .toISOString()
+    .replace(/\.\d+Z$/, 'Z');
+  const pulls =
+    ghApi<PullRequest[]>([
+      '-X',
+      'GET',
+      'search/issues',
+      '-f',
+      `q=repo:{repo} is:pr is:merged merged:>=${mergedSince}`,
+      '-f',
+      'per_page=100',
+      '--jq',
+      '[.items[] | {number, title, labels: [.labels[].name]}]',
+    ]) ?? [];
+  const byCommit = new Map<string, PullRequest>();
+
+  for (const pull of pulls) {
+    const commits =
+      ghApi<string[]>([
+        `repos/{repo}/pulls/${pull.number}/commits`,
+        '-f',
+        'per_page=100',
+        '-X',
+        'GET',
+        '--jq',
+        '[.[].sha]',
+      ]) ?? [];
+
+    for (const sha of commits) {
+      byCommit.set(sha, pull);
+    }
+  }
+
+  return byCommit;
+}
+
+/**
+ * The merged PRs a commit on master came from. Prefers the PR whose own commits include it, since
+ * GitHub's commit-to-PR lookup attributes every commit in a merged stack to its bottom PR. Squash
+ * and rebase merges put new commits on master, so those fall back to the lookup
+ */
+function pullRequestsFor(sha: string, byCommit: Map<string, PullRequest>): PullRequest[] {
+  const pull = byCommit.get(sha);
+
+  if (pull) {
+    return [pull];
+  }
+
+  return (
+    ghApi<PullRequest[]>([
+      `repos/{repo}/commits/${sha}/pulls`,
+      '--jq',
+      '[.[] | select(.merged_at != null) | {number, title, labels: [.labels[].name]}]',
+    ]) ?? []
+  );
 }
 
 /** The shipped changes between two commits, one entry per PR (or per commit without a PR) */
@@ -113,11 +167,12 @@ function changesBetween(from: string, to: string): Change[] {
     run('git', ['log', '--reverse', '--format=%H %s', `${from}..${to}`, '--', ...SHIPPED_PATHS]),
   );
   const changes = new Map<string, Change>();
+  const byCommit = commits.length > 0 ? pullRequestsByCommit(from) : new Map<string, PullRequest>();
 
   for (const commit of commits) {
     const sha = commit.slice(0, 40);
     const subject = commit.slice(41);
-    const pulls = pullRequestsFor(sha);
+    const pulls = pullRequestsFor(sha, byCommit);
 
     if (pulls.length === 0) {
       changes.set(sha, { title: subject, ref: sha.slice(0, 7), bump: 'patch' });
