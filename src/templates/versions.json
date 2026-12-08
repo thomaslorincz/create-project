@@ -16,7 +16,7 @@
     "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.18",
-    "oxfmt": "0.78.0",
+    "oxfmt": "0.81.0",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2007",
     "pg": "8.23.1",
@@ -35,5 +35,5 @@
     "actions/checkout": "v5",
     "oven-sh/setup-bun": "v2"
   },
-  "cloudflareCompatibilityDate": "2026-11-01"
+  "cloudflareCompatibilityDate": "2026-11-10"
 }

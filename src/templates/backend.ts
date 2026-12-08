@@ -236,11 +236,15 @@ projectsRouter.get('/', async (c) => {
   return c.json(rows);
 });
 
-projectsRouter.post('/', zValidator('json', z.object({ name: z.string().trim().min(1) })), async (c) => {
-  const { name } = c.req.valid('json');
-  const [project] = await c.var.db.insert(projects).values({ name }).returning();
-  return c.json(project, 201);
-});
+projectsRouter.post(
+  '/',
+  zValidator('json', z.object({ name: z.string().trim().min(1) })),
+  async (c) => {
+    const { name } = c.req.valid('json');
+    const [project] = await c.var.db.insert(projects).values({ name }).returning();
+    return c.json(project, 201);
+  },
+);
 
 export default projectsRouter;
 `;
