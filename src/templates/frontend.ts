@@ -36,7 +36,6 @@ function frontendPackageJson({ packageName }: TemplateOptions) {
       '@babel/core',
       '@rolldown/plugin-babel',
       '@tailwindcss/vite',
-      '@types/babel__core',
       '@types/node',
       '@types/react',
       '@types/react-dom',

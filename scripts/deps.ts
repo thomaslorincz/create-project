@@ -22,7 +22,7 @@ const workflowsDir = path.join(repoRoot, '.github/workflows');
 
 /** Packages whose major versions move together, so they're upgraded in one PR */
 const GROUPS: Record<string, string[]> = {
-  babel: ['@babel/core', '@types/babel__core'],
+  babel: ['@babel/core'],
   drizzle: ['drizzle-orm', 'drizzle-kit'],
   oxlint: ['oxlint', 'oxlint-tsgolint'],
   pg: ['pg', '@types/pg'],
