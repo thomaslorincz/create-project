@@ -161,7 +161,7 @@ export interface AppContext {
 `;
 
 const dbTs = `import { drizzle } from 'drizzle-orm/node-postgres';
-import { createMiddleware } from 'hono/factory';
+import { defineMiddleware } from 'hono/handler';
 import { Pool } from 'pg';
 import * as schema from './schema';
 import type { AppContext, DB } from './types';
@@ -183,7 +183,7 @@ export function initDb(env: Env): DB {
   return drizzle(pool, { schema });
 }
 
-export const dbMiddleware = createMiddleware<AppContext>(async (c, next) => {
+export const dbMiddleware = defineMiddleware<AppContext>(async (c, next) => {
   c.set('db', initDb(c.env));
   await next();
 });
