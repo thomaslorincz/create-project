@@ -1,39 +1,39 @@
 {
   "npm": {
-    "@babel/core": "7.29.17",
+    "@babel/core": "7.29.19",
     "@hono/zod-validator": "0.9.1",
     "@rolldown/plugin-babel": "0.3.2",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.108.7",
     "@types/babel__core": "7.20.5",
     "@types/bun": "1.4.5",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "babel-plugin-react-compiler": "1.0.0",
     "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.24",
+    "hono": "4.13.27",
     "oxfmt": "0.78.0",
-    "oxlint": "1.97.0",
+    "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.3",
+    "react-router": "8.5.4",
     "shadcn": "4.24.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "vite": "8.4.3",
     "vitest": "5.1.2",
-    "wrangler": "4.171.1",
+    "wrangler": "4.173.1",
     "zod": "4.6.7"
   },
   "githubActions": {
     "actions/checkout": "v7",
     "oven-sh/setup-bun": "v2"
   },
-  "cloudflareCompatibilityDate": "2026-12-03"
+  "cloudflareCompatibilityDate": "2026-12-08"
 }
