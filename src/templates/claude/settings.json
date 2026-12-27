@@ -14,10 +14,10 @@
       "Bash(bun run typecheck)",
       "Bash(bun run test)"
     ],
-    "ask": ["Bash(bun run *deploy*)", "Bash(bunx wrangler deploy *)"],
+    "ask": ["Bash(bun *deploy*)", "Bash(bunx *deploy*)"],
     "deny": [
-      "Bash(bun run *db:migrate*)",
-      "Bash(bun run *db:generate*)",
+      "Bash(bun *db:migrate*)",
+      "Bash(bun *db:generate*)",
       "Bash(bun *drizzle-kit *)",
       "Bash(bunx *drizzle-kit *)"
     ]
